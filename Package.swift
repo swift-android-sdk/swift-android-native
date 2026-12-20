@@ -16,8 +16,6 @@ import PackageDescription
 import class Foundation.FileManager
 import class Foundation.ProcessInfo
 
-let android = Context.environment["TARGET_OS_ANDROID"] ?? "0" != "0"
-
 // Set the `SWIFT_BUILD_DYNAMIC_LIBRARY` environment variable to build all
 // library products as dynamic libraries instead of the default automatic
 // (static) linking.
@@ -59,6 +57,7 @@ let package = Package(
         .library(name: "AndroidContext", type: libraryType, targets: ["AndroidContext"]),
         .library(name: "AndroidFileManager", type: libraryType, targets: ["AndroidFileManager"]),
         .library(name: "AndroidLogging", type: libraryType, targets: ["AndroidLogging"]),
+        .library(name: "OSLog", type: libraryType, targets: ["OSLog"]),
         .library(name: "AndroidLooper", type: libraryType, targets: ["AndroidLooper"]),
         .library(name: "AndroidChoreographer", type: libraryType, targets: ["AndroidChoreographer"]),
         .library(name: "AndroidManifest", type: libraryType, targets: ["AndroidManifest"]),
@@ -88,10 +87,12 @@ let package = Package(
             ]),
         .target(name: "ConcurrencyRuntimeC"),
         .target(name: "CAndroidAudio", linkerSettings: [.linkedLibrary("aaudio", .when(platforms: [.android]))]),
-        .target(name: "CAndroidMedia", linkerSettings: [
-            .linkedLibrary("mediandk", .when(platforms: [.android])),
-            .linkedLibrary("android", .when(platforms: [.android])),
-        ]),
+        .target(
+            name: "CAndroidMedia",
+            linkerSettings: [
+                .linkedLibrary("mediandk", .when(platforms: [.android])),
+                .linkedLibrary("android", .when(platforms: [.android])),
+            ]),
         .target(name: "AndroidAudio", dependencies: [.target(name: "CAndroidAudio", condition: .when(platforms: [.android]))]),
         .target(name: "AndroidMedia", dependencies: [.target(name: "CAndroidMedia", condition: .when(platforms: [.android]))]),
         .testTarget(name: "AndroidAudioTests", dependencies: ["AndroidAudio"]),
@@ -140,17 +141,20 @@ let package = Package(
         .testTarget(
             name: "AndroidContextTests",
             dependencies: [
-                "AndroidContext"
+                "AndroidContext",
+                .target(name: "OSLog", condition: .when(platforms: [.android])),
             ]),
         .target(
             name: "AndroidLogging",
             dependencies: [
                 "AndroidSystem"
             ]),
+        .target(name: "OSLog", dependencies: ["AndroidLogging"]),
         .testTarget(
             name: "AndroidLoggingTests",
             dependencies: [
-                "AndroidLogging"
+                "AndroidLogging",
+                .target(name: "OSLog", condition: .when(platforms: [.android])),
             ]),
         .target(
             name: "AndroidLooper",
@@ -228,7 +232,8 @@ let package = Package(
         .testTarget(
             name: "AndroidHardwareTests",
             dependencies: [
-                "AndroidHardware"
+                "AndroidHardware",
+                .target(name: "OSLog", condition: .when(platforms: [.android])),
             ]),
         .target(
             name: "AndroidNative",
@@ -246,16 +251,6 @@ let package = Package(
             ], resources: [.embedInCode("Resources/sample_resource.txt")]),
     ]
 )
-
-if android {
-    // add compatibility import from OSLog to AndroidLogging
-    package.targets += [.target(name: "OSLog", dependencies: ["AndroidLogging"])]
-    // Any test that uses `#if canImport(OSLog) / import OSLog` must declare
-    // OSLog as a dependency on Android so the test runner links against it.
-    for testName in ["AndroidLoggingTests", "AndroidContextTests", "AndroidHardwareTests"] {
-        package.targets.first(where: { $0.name == testName })?.dependencies += [.target(name: "OSLog")]
-    }
-}
 
 if ndkBinder {
     // Add the binder target

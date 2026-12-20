@@ -12,15 +12,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-#if os(Android)
-import Android
-import CAndroidNDK
-#endif
-
-#if canImport(os) && canImport(OSLog)
-@_exported import OSLog
+#if canImport(Darwin)
+@_exported import os
 #else
-import AndroidLogging
 
 public typealias OSLogMessage = String
 

@@ -96,8 +96,8 @@ can be viewed with [logcat](https://developer.android.com/tools/logcat).
 
 ### Example
 
-This example will use the system `OSLog` on Darwin platforms and `AndroidLogging` on Android
-to provide common logging functionality across operating systems:
+For Android, add the `AndroidLogging` product to your target. This example uses
+its compatible `Logger` API on Android and the system `OSLog` on Darwin:
 
 ```swift
 #if canImport(Darwin)
@@ -135,6 +135,24 @@ $ adb logcat '*:S' 'Subsystem/Category:I'
 The `Logger` functions will forward messages to the NDK
 [__android_log_write](https://developer.android.com/ndk/reference/group/logging#group___logging_1ga32a7173b092ec978b50490bd12ee523b)
 function.
+
+To use the same `import OSLog` in Android and Darwin sources, depend on the
+`OSLog` compatibility product only on Android:
+
+```swift
+.product(name: "OSLog", package: "swift-android-native", condition: .when(platforms: [.android]))
+```
+
+```swift
+import OSLog
+
+let logger = Logger(subsystem: "Subsystem", category: "Category")
+logger.info("Hello")
+```
+
+The compatibility product is available to SwiftPM without setting
+`TARGET_OS_ANDROID`. The Android-only dependency condition preserves the system
+OSLog module on Darwin. Both Android imports share the same logging implementation.
 
 ### Limitations
 

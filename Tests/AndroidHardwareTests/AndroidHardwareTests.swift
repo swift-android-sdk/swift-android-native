@@ -14,8 +14,10 @@
 
 import Testing
 import AndroidHardware
-#if canImport(OSLog)
-import OSLog // note: on non-android platforms, this will just export the system OSLog
+#if os(Android)
+import OSLog
+#elseif canImport(Darwin)
+import os
 #else
 import AndroidLogging
 #endif
