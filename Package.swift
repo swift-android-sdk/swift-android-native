@@ -64,6 +64,8 @@ let package = Package(
         .library(name: "AndroidManifest", type: libraryType, targets: ["AndroidManifest"]),
         .library(name: "AndroidInput", type: libraryType, targets: ["AndroidInput"]),
         .library(name: "AndroidHardware", type: libraryType, targets: ["AndroidHardware"]),
+        .library(name: "AndroidAudio", type: libraryType, targets: ["AndroidAudio"]),
+        .library(name: "AndroidMedia", type: libraryType, targets: ["AndroidMedia"]),
     ],
     // "CoreFoundation" gates `AndroidLooper`'s use of `CFRunLoopRunInMode` to
     // drain the dispatch main queue. Off by default: draining goes straight
@@ -85,6 +87,15 @@ let package = Package(
                 .linkedLibrary("log", .when(platforms: [.android])),
             ]),
         .target(name: "ConcurrencyRuntimeC"),
+        .target(name: "CAndroidAudio", linkerSettings: [.linkedLibrary("aaudio", .when(platforms: [.android]))]),
+        .target(name: "CAndroidMedia", linkerSettings: [
+            .linkedLibrary("mediandk", .when(platforms: [.android])),
+            .linkedLibrary("android", .when(platforms: [.android])),
+        ]),
+        .target(name: "AndroidAudio", dependencies: [.target(name: "CAndroidAudio", condition: .when(platforms: [.android]))]),
+        .target(name: "AndroidMedia", dependencies: [.target(name: "CAndroidMedia", condition: .when(platforms: [.android]))]),
+        .testTarget(name: "AndroidAudioTests", dependencies: ["AndroidAudio"]),
+        .testTarget(name: "AndroidMediaTests", dependencies: ["AndroidMedia"]),
         .target(
             name: "AndroidSystem",
             dependencies: [

@@ -587,3 +587,7 @@ $ skip android test --apk
 Licensed under the Apache 2.0 license with a runtime library exception,
 meaning you do not need to attribute the project in your application.
 See the [LICENSE](LICENSE) file for details.
+
+### Native audio and media
+
+`AndroidAudio` exposes the AAudio NDK API (API 26 and later) and owning stream/builder wrappers. `AndroidMedia` exposes NDK media formats, codecs, extractors, muxers, and image readers, with owning wrappers. Both products link the corresponding native libraries on Android. Consult the Android NDK availability annotations for individual operations, and keep audio real-time callbacks free from blocking work. Media buffer pointers and image-reader windows are borrowed from their owning objects.
