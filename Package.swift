@@ -30,8 +30,12 @@ if let localPath = Context.environment["SWIFT_JAVA_JNI_CORE_PATH"] {
     swiftJavaJNICoreDep = .package(url: "https://github.com/swiftlang/swift-java-jni-core", from: "0.5.1")
 }
 
-// Get NDK version from command line
-let ndkVersion = ProcessInfo.processInfo.environment["ANDROID_NDK_VERSION"].flatMap { UInt($0) } ?? 27
+// Accept both major versions and NDK release names (r27d, r30-beta1).
+let ndkVersion: UInt =
+    ProcessInfo.processInfo.environment["ANDROID_NDK_VERSION"].flatMap { value in
+        let release = value.hasPrefix("r") ? value.dropFirst() : value[...]
+        return UInt(release.prefix(while: \.isNumber))
+    } ?? 27
 let ndkVersionDefine = SwiftSetting.define("ANDROID_NDK_VERSION_" + ndkVersion.description)
 
 // Get Android API version
@@ -273,6 +277,12 @@ if ndkBinder {
         ]
     )
     package.targets.append(binderTarget)
+    package.targets.append(
+        .testTarget(
+            name: "AndroidBinderTests",
+            dependencies: ["AndroidBinder"],
+            swiftSettings: [ndkVersionDefine]
+        ))
 
     // Add the binder product
     let binderProduct = Product.library(
