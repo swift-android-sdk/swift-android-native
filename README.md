@@ -6,7 +6,7 @@ and utilities to integrate Swift Foundation with the Android environment.
 
 ## Requirements
 
-- Swift 6
+- Swift 6.4.4 for Android development and CI
 - [Swift Android Toolchain and SDK](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html)
 
 ## Installation
@@ -580,25 +580,45 @@ configuring Foundation and other Swift libraries to work correctly on Android.
 
 # Development
 
-Install and configure the Swift SDK for Android,
-either using the Getting Started guide at
-[https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html),
-or by setting it up with [`skip`](https://skip.dev),
-which will automatically install the prerequisite Android SDK and NDK:
+CI uses the official Swift 6.4.4 toolchain, matching Swift SDK for Android,
+NDK r30 LTS (`30.0.16248370`), and Android API 31 as the deployment baseline.
+See the [official Getting Started guide](https://www.swift.org/documentation/articles/swift-sdk-for-android-getting-started.html)
+for installing the toolchain and Android NDK.
 
 ```shell
-$ brew install skiptools/skip/skip
-$ skip android sdk install --version 6.3.1
-$ skip android build
+swiftly install 6.4.4 --use
+swift sdk install \
+  https://download.swift.org/swift-6.4.4-release/android-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_android.artifactbundle.tar.gz \
+  --checksum 02cbb6152920de71709c135d21e4b6797ee136825f834ed68396246f4a20f770
+
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+export ANDROID_NDK_VERSION=30 ANDROID_SDK_VERSION=31
+sdk=swift-6.4.4-RELEASE_android
+triple=x86_64-unknown-linux-android31
+sysroot=$(swift sdk configure --show-configuration "$sdk" "$triple" | sed -n 's/^sdkRootPath: //p')
+sdk_dir=$(dirname "$sysroot")
+bash "$sdk_dir/scripts/setup-android-sdk.sh"
+export SWIFT_SDK_HOME=$(dirname "$(dirname "$sdk_dir")")
+
+swift build --swift-sdk "$sdk" --triple "$triple" --build-tests
 ```
 
-The test cases can be run against an Android device or
-[emulator](https://developer.android.com/studio/run/emulator#get-started)
-with:
+Use `aarch64-unknown-linux-android31` for the ARM64 build. CI cross-builds
+both architectures and runs the tests on an API 36 x86-64 emulator.
+
+For tests that need an Android application context, use Skip as the APK test
+harness with the same installed official SDK and toolchain:
 
 ```shell
-$ skip android test --apk
+brew install skiptools/skip/skip
+skip android test --apk --swift-version 6.4.4 \
+  --toolchain "$(swiftly use --print-location)" --swift-sdk-home "$SWIFT_SDK_HOME" \
+  --android-api-level 31 --build-system native -Xlinker -shared -Xlinker -no-pie
 ```
+
+The APK harness loads a combined test library. Swift 6.4's native build system
+and shared-library link flags produce this bundle, while the normal SwiftPM
+build checks the default build system.
 
 # License
 
