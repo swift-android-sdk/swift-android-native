@@ -157,12 +157,12 @@ public extension BinderClass {
      *
      * Useful for debugging and tracing binder transactions.
      *
-     * Available since API level 35.
+     * Available since API level 36.
      *
      * \param code the transaction code to look up.
      * \return the function name, or `nil` if no name is associated with the code.
      */
-    @available(Android 35, *)
+    @available(Android 36, *)
     func transactionName(for code: UInt32) -> String? {
         handle.transactionName(for: code)
     }
@@ -172,11 +172,13 @@ public extension BinderClass {
      *
      * Used to provide human-readable names for transactions in debugging and tracing.
      *
-     * Available since API level 35.
+     * Available since API level 36.
      *
-     * \param map an array of function names, indexed by transaction code.
+     * Call once during class initialization. The first element corresponds to transaction code 1.
+     * The array and strings are retained for the lifetime of the class.
+     * \param map an array of function names; nil entries represent unused transaction codes.
      */
-    @available(Android 35, *)
+    @available(Android 36, *)
     func setTransactionCodeToFunctionName(_ map: [String?]) {
         handle.setTransactionCodeToFunctionName(map)
     }
@@ -239,19 +241,24 @@ internal extension BinderClass.Handle {
     }
 
     #if ANDROID_NDK_VERSION_30
-    @available(Android 35, *)
+    @available(Android 36, *)
     func transactionName(for code: UInt32) -> String? {
-        AIBinder_Class_getTransactionName(pointer, code).map { String(cString: $0) }
+        AIBinder_Class_getFunctionName(pointer, code).map { String(cString: $0) }
     }
 
-    @available(Android 35, *)
+    @available(Android 36, *)
     func setTransactionCodeToFunctionName(_ map: [String?]) {
-        var cStrings = map.map { $0.map { strdup($0) } }
-        defer { cStrings.forEach { $0.map { free($0) } } }
-        var ptrs = cStrings.map { $0.map { UnsafePointer($0) } }
-        ptrs.withUnsafeBufferPointer { buffer in
-            AIBinder_Class_associateTransactionCodeToFunctionName(pointer, buffer.baseAddress, map.count)
+        guard !map.isEmpty else { return }
+        // The NDK retains the array and its strings, and BinderClass has static lifetime.
+        let names = UnsafeMutablePointer<UnsafePointer<CChar>?>.allocate(capacity: map.count)
+        for (index, name) in map.enumerated() {
+            let cString = name.map { name in
+                guard let cString = strdup(name) else { fatalError("Unable to allocate Binder transaction name") }
+                return UnsafePointer(cString)
+            }
+            names.advanced(by: index).initialize(to: cString)
         }
+        AIBinder_Class_setTransactionCodeToFunctionNameMap(pointer, UnsafePointer(names), map.count)
     }
     #endif
 }
