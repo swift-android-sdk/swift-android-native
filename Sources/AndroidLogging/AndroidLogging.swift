@@ -33,10 +33,10 @@ public struct AndroidLogger: Equatable, Hashable, Sendable {
 
     /// Writes the text to the log, with priority and tag.
     public func log(_ message: String) throws(Errno) {
-        try log(message).get()
+        try logResult(message).get()
     }
 
-    internal func log(_ message: String) -> Result<Void, Errno> {
+    private func logResult(_ message: String) -> Result<Void, Errno> {
         let priority = Int32(CLogPriority(priority).rawValue)
         let tag = tag.rawValue
         let result = message.withCString { messageCString in
