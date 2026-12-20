@@ -195,7 +195,7 @@ let package = Package(
         .target(
             name: "AndroidManifest",
             dependencies: [
-                "CAndroidNDK"
+                .target(name: "CAndroidNDK", condition: .when(platforms: [.android]))
             ],
             swiftSettings: [
                 ndkVersionDefine,
@@ -208,7 +208,7 @@ let package = Package(
         .target(
             name: "AndroidInput",
             dependencies: [
-                "CAndroidNDK",
+                .target(name: "CAndroidNDK", condition: .when(platforms: [.android])),
                 "AndroidLooper",
             ],
             swiftSettings: [
@@ -222,7 +222,7 @@ let package = Package(
         .target(
             name: "AndroidHardware",
             dependencies: [
-                "CAndroidNDK",
+                .target(name: "CAndroidNDK", condition: .when(platforms: [.android])),
                 "AndroidLooper",
             ],
             swiftSettings: [
@@ -262,7 +262,7 @@ if ndkBinder {
         name: "AndroidBinder",
         dependencies: [
             "AndroidSystem",
-            "CAndroidNDK",
+            .target(name: "CAndroidNDK", condition: .when(platforms: [.android])),
             .product(
                 name: "SwiftJavaJNICore",
                 package: "swift-java-jni-core"
