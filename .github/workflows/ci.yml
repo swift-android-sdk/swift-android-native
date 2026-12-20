@@ -8,64 +8,113 @@ on:
       - '*'
   schedule:
     - cron: '45 2,13 * * *'
+
+env:
+  SWIFT_VERSION: '6.4.4'
+  SWIFT_ANDROID_SDK: swift-6.4.4-RELEASE_android
+  ANDROID_NDK_REVISION: '30.0.16248370'
+  ANDROID_API_LEVEL: '31'
+
 jobs:
   ci:
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        # macOS testing isn't strictly necessary
-        # os: ['macos-15-intel', 'ubuntu-latest']
-        os: ['ubuntu-latest']
-
-        # swift: ['6.3.2', 'nightly-6.4', 'nightly-main']
-        swift: ['6.3.2', 'nightly-main']
-
-        # android-api: ['28', '36']
-        # needs API 31 due to https://github.com/swiftlang/swift-java/issues/419
-        android-api: ['31']
-
-        android-ndk: ['r27d', 'r30-beta1']
-        # android-ndk: ['r27d']
-    runs-on: ${{ matrix.os }}
     steps:
-      - name: "Setup Homebrew"
-        uses: Homebrew/actions/setup-homebrew@main
-
       - uses: actions/checkout@v6
 
-      - name: "Build Swift Package on host OS"
-        run: swift build
-
-      - name: "Clean build"
-        run: rm -rf .build
-
-      - name: "Build Swift Package for Android (Skip)"
+      - name: Install official Swift toolchain
         run: |
-          brew install skiptools/skip/skip || (brew update && brew install skiptools/skip/skip)
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev
+          export SWIFTLY_HOME_DIR="$RUNNER_TEMP/swiftly"
+          export SWIFTLY_BIN_DIR="$SWIFTLY_HOME_DIR/bin"
+          export SWIFTLY_TOOLCHAINS_DIR="$SWIFTLY_HOME_DIR/toolchains"
+          mkdir -p "$RUNNER_TEMP/swiftly-bootstrap"
+          curl -fsSL "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/swiftly-bootstrap"
+          "$RUNNER_TEMP/swiftly-bootstrap/swiftly" init --assume-yes --no-modify-profile --skip-install
+          source "$SWIFTLY_HOME_DIR/env.sh"
+          swiftly install "$SWIFT_VERSION" --use --assume-yes \
+            --post-install-file "$RUNNER_TEMP/swift-post-install.sh"
+          if [ -s "$RUNNER_TEMP/swift-post-install.sh" ]; then
+            sudo bash "$RUNNER_TEMP/swift-post-install.sh"
+          fi
+          toolchain="$(swiftly use --print-location)"
+          "$toolchain/usr/bin/swift" --version | tee "$RUNNER_TEMP/swift-version.txt"
+          grep -F "Swift version $SWIFT_VERSION " "$RUNNER_TEMP/swift-version.txt"
+          echo "SWIFT_TOOLCHAIN_PATH=$toolchain" >> "$GITHUB_ENV"
+          echo "$toolchain/usr/bin" >> "$GITHUB_PATH"
 
-      - name: "Install Host Toolchain prerequisites"
-        if: runner.os == 'Linux'
+      - name: Build Swift package on host OS
+        run: '"$SWIFT_TOOLCHAIN_PATH/usr/bin/swift" build --scratch-path .build/host'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK tools and NDK r30 LTS
+        uses: android-actions/setup-android@v3
+        with:
+          packages: >-
+            platform-tools platforms;android-31 build-tools;36.0.0
+            ndk;30.0.16248370
+
+      - name: Install official Swift SDK for Android
         run: |
-          sudo apt-get -y install libcurl4-openssl-dev || (sudo apt-get update && sudo apt-get -y install libcurl4-openssl-dev)
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ANDROID_NDK_REVISION"
+          grep -Fx "Pkg.Revision = $ANDROID_NDK_REVISION" "$ANDROID_NDK_HOME/source.properties"
+          unset ANDROID_NDK_ROOT
+          swift_cmd="$SWIFT_TOOLCHAIN_PATH/usr/bin/swift"
+          sdk_url="https://download.swift.org/swift-$SWIFT_VERSION-release/android-sdk/swift-$SWIFT_VERSION-RELEASE"
+          "$swift_cmd" sdk install "$sdk_url/$SWIFT_ANDROID_SDK.artifactbundle.tar.gz" \
+            --checksum 02cbb6152920de71709c135d21e4b6797ee136825f834ed68396246f4a20f770
+          "$swift_cmd" sdk list | grep -Fx "$SWIFT_ANDROID_SDK"
+          sysroot="$("$swift_cmd" sdk configure --show-configuration "$SWIFT_ANDROID_SDK" \
+            "x86_64-unknown-linux-android$ANDROID_API_LEVEL" | sed -n 's/^sdkRootPath: //p')"
+          test -n "$sysroot"
+          sdk_dir="$(dirname "$sysroot")"
+          bash "$sdk_dir/scripts/setup-android-sdk.sh"
+          echo "SWIFT_SDK_HOME=$(dirname "$(dirname "$sdk_dir")")" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_VERSION=30" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_VERSION=$ANDROID_API_LEVEL" >> "$GITHUB_ENV"
 
-      - name: "Install Swift SDK for Android"
+      - name: Cross-build Android tests for ARM64 and x86-64
         run: |
-          # need swiftly init on Linux
-          swiftly init --assume-yes --no-modify-profile --skip-install
-          skip android sdk install --verbose --version ${{ matrix.swift }} --ndk-version ${{ matrix.android-ndk }}
-          # https://github.com/swiftlang/swift-driver/pull/1879
-          echo "ANDROID_NDK_ROOT=" >> $GITHUB_ENV
+          for arch in aarch64 x86_64; do
+            "$SWIFT_TOOLCHAIN_PATH/usr/bin/swift" build --swift-sdk "$SWIFT_ANDROID_SDK" \
+              --triple "$arch-unknown-linux-android$ANDROID_API_LEVEL" \
+              --scratch-path .build/android --build-tests
+          done
 
-      - name: "Build package for Android"
-        run: ANDROID_SDK_VERSION=${{ matrix.android-api }} ANDROID_NDK_VERSION=${{ matrix.android-ndk }} skip android build --build-tests
+      # Skip is used only to package and run the tests that need an Android application context.
+      - uses: Homebrew/actions/setup-homebrew@main
+      - name: Install APK test runner
+        run: brew install skiptools/skip/skip
 
-      - name: "Test Swift Package on Android"
+      - name: Enable KVM access
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test Swift package on Android API 36
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.android-api }}
+          api-level: 36
+          target: google_apis
           arch: x86_64
-          script: ANDROID_SDK_VERSION=${{ matrix.android-api }} ANDROID_NDK_VERSION=${{ matrix.android-ndk }} skip android test --apk --verbose
+          # The APK harness loads a single test library. The native build system
+          # produces the combined test bundle, linked as a loadable shared object.
+          script: >-
+            skip android test --apk --verbose
+            --swift-version "$SWIFT_VERSION" --toolchain "$SWIFT_TOOLCHAIN_PATH"
+            --swift-sdk-home "$SWIFT_SDK_HOME" --arch x86_64
+            --android-api-level "$ANDROID_API_LEVEL" --scratch-path .build/android-apk
+            --build-system native -Xlinker -shared -Xlinker -no-pie
 
   soundness:
     uses: swiftlang/github-workflows/.github/workflows/soundness.yml@main
@@ -73,4 +122,6 @@ jobs:
       # Not API stable package (yet)
       api_breakage_check_enabled: false
       format_check_enabled: true
+      format_check_container_image: swift:6.4.4-noble
       docs_check_enabled: true
+      docs_check_container_image: swift:6.4.4-noble
