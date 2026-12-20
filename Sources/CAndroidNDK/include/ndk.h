@@ -83,6 +83,19 @@
 #include <sched.h>
 #include <unistd.h>
 
+// Normalize the status out parameter across NDK releases. r30 annotates
+// the returned status as nonnull, while earlier headers leave it unspecified.
+#ifdef __ANDROID__
+__attribute__((availability(android, introduced=29)))
+static inline binder_status_t swift_android_native_AParcel_readStatusHeader(
+    const AParcel* _Nonnull parcel, AStatus* _Nullable* _Nonnull outStatus) {
+    AStatus* status = NULL;
+    binder_status_t result = AParcel_readStatusHeader(parcel, &status);
+    *outStatus = status;
+    return result;
+}
+#endif
+
 // Weak declarations
 
 // AIBinder_Class_setHandleShellCommand is available since API 31 but missing

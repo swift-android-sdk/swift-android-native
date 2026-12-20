@@ -19,6 +19,7 @@ import Glibc
 #endif
 
 #if !os(Android)
+import SwiftJavaJNICore
 
 func stub() -> Never {
     fatalError("Not running on Android JVM")
@@ -35,7 +36,7 @@ func AIBinder_Class_define(
 
 func AIBinder_Class_setOnDump(
     _ clazz: OpaquePointer,
-    _ onDump: (@convention(c) (OpaquePointer?, Int32, UnsafePointer<UnsafePointer<CChar>?>?, UInt32) -> binder_status_t)?
+    _ onDump: (@convention(c) (OpaquePointer?, Int32, UnsafeMutablePointer<UnsafePointer<CChar>?>?, UInt32) -> binder_status_t)?
 ) { stub() }
 
 @available(Android 31, *)
@@ -44,23 +45,25 @@ func AIBinder_Class_getDescriptor(_ clazz: OpaquePointer) -> UnsafePointer<CChar
 @available(Android 31, *)
 func AIBinder_Class_setHandleShellCommand(
     _ clazz: OpaquePointer,
-    _ handleShellCommand: (@convention(c) (OpaquePointer?, Int32, Int32, Int32, UnsafePointer<UnsafePointer<CChar>?>?, UInt32) -> binder_status_t)?
+    _ handleShellCommand: (@convention(c) (OpaquePointer?, Int32, Int32, Int32, UnsafeMutablePointer<UnsafePointer<CChar>?>?, UInt32) -> binder_status_t)?
 ) { stub() }
 
 @available(Android 33, *)
 func AIBinder_Class_disableInterfaceTokenHeader(_ clazz: OpaquePointer) { stub() }
 
 #if ANDROID_NDK_VERSION_30
-@available(Android 35, *)
-func AIBinder_Class_getTransactionName(_ clazz: OpaquePointer, _ code: UInt32) -> UnsafePointer<CChar>? { stub() }
+@available(Android 36, *)
+func AIBinder_Class_getFunctionName(_ clazz: OpaquePointer, _ code: UInt32) -> UnsafePointer<CChar>? { stub() }
 
-@available(Android 35, *)
-func AIBinder_Class_associateTransactionCodeToFunctionName(_ clazz: OpaquePointer, _ map: UnsafePointer<UnsafePointer<CChar>?>?, _ length: Int) { stub() }
+@available(Android 36, *)
+func AIBinder_Class_setTransactionCodeToFunctionNameMap(_ clazz: OpaquePointer, _ map: UnsafePointer<UnsafePointer<CChar>?>?, _ length: Int) { stub() }
 #endif
 
 // MARK: - Binder (API 29)
 
 func AIBinder_new(_ clazz: OpaquePointer, _ args: UnsafeMutableRawPointer?) -> OpaquePointer? { stub() }
+func AIBinder_fromJavaBinder(_ environment: JNIEnvironment, _ binder: jobject) -> OpaquePointer? { stub() }
+func AIBinder_toJavaBinder(_ environment: JNIEnvironment, _ binder: OpaquePointer) -> jobject { stub() }
 func AIBinder_decStrong(_ binder: OpaquePointer) { stub() }
 func AIBinder_incStrong(_ binder: OpaquePointer) { stub() }
 func AIBinder_associateClass(_ binder: OpaquePointer, _ binderClass: OpaquePointer) -> Bool { stub() }
@@ -84,11 +87,6 @@ func AIBinder_debugGetRefCount(_ binder: OpaquePointer) -> Int32 { stub() }
 func AIBinder_getUserData(_ binder: OpaquePointer) -> UnsafeMutableRawPointer? { stub() }
 @available(Android 31, *)
 func AIBinder_lt(_ lhs: OpaquePointer, _ rhs: OpaquePointer) -> Bool { stub() }
-
-#if ANDROID_NDK_VERSION_30
-@available(Android 35, *)
-func AIBinder_setMinSchedulerPolicy(_ binder: OpaquePointer, _ min: UInt16) -> binder_status_t { stub() }
-#endif
 
 // MARK: - Binder Weak Reference (API 29)
 
@@ -167,7 +165,7 @@ func AParcel_readByte(_ parcel: OpaquePointer, _ outValue: UnsafeMutablePointer<
 func AParcel_readString(_ parcel: OpaquePointer, _ stringData: UnsafeMutableRawPointer?, _ allocator: (@convention(c) (UnsafeMutableRawPointer?, Int32, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> Bool)?) -> binder_status_t { stub() }
 func AParcel_readStrongBinder(_ parcel: OpaquePointer, _ outBinder: UnsafeMutablePointer<OpaquePointer?>) -> binder_status_t { stub() }
 func AParcel_readParcelFileDescriptor(_ parcel: OpaquePointer, _ outFd: UnsafeMutablePointer<Int32>) -> binder_status_t { stub() }
-func AParcel_readStatusHeader(_ parcel: OpaquePointer, _ outStatus: UnsafeMutablePointer<OpaquePointer?>) -> binder_status_t { stub() }
+func swift_android_native_AParcel_readStatusHeader(_ parcel: OpaquePointer, _ outStatus: UnsafeMutablePointer<OpaquePointer?>) -> binder_status_t { stub() }
 
 // Array writes (API 29)
 func AParcel_writeByteArray(_ parcel: OpaquePointer, _ arrayData: UnsafePointer<Int8>?, _ length: Int32) -> binder_status_t { stub() }

@@ -638,7 +638,8 @@ internal extension Parcel.Handle {
      */
     @available(Android 31, *)
     static func create() -> Parcel.Handle {
-        guard let pointer = AParcel_create() else {
+        let created: OpaquePointer? = AParcel_create()
+        guard let pointer = created else {
             fatalError("Unable to initialize \(Self.self) \(#function)")
         }
         return Parcel.Handle(pointer)
@@ -873,7 +874,7 @@ internal extension Parcel.Handle {
 
     func readStatusHeader() -> Result<Status, AndroidBinderError> {
         var statusPtr: OpaquePointer? = nil
-        let statusCode = AParcel_readStatusHeader(pointer, &statusPtr)
+        let statusCode = swift_android_native_AParcel_readStatusHeader(pointer, &statusPtr)
         guard statusCode == STATUS_OK else { return statusCode.mapError(as: Status.self) }
         guard let ptr = statusPtr else {
             return .failure(AndroidBinderError(AndroidBinderError.ErrorCode.unexpectedNull))
